@@ -1,0 +1,58 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# ── Dependências ──────────────────────────────────────────
+node_modules/
+
+# ── Expo ──────────────────────────────────────────────────
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# ── Builds nativos gerados pelo Expo ──────────────────────
+/ios
+/android
+.kotlin/
+
+# ── Arquivos nativos sensíveis ────────────────────────────
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.keystore
+
+# ── Metro Bundler ─────────────────────────────────────────
+.metro-health-check*
+
+# ── Logs de debug ─────────────────────────────────────────
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+
+# ── Variáveis de ambiente (nunca commitar segredos!) ──────
+.env
+.env.local
+.env.development
+.env.production
+.env*.local
+
+# ── TypeScript ────────────────────────────────────────────
+*.tsbuildinfo
+
+# ── Sistema operacional ───────────────────────────────────
+.DS_Store
+Thumbs.db
+*.pem
+
+# ── Editores e IDEs ───────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Testes e cobertura ────────────────────────────────────
+coverage/
+.jest-cache/

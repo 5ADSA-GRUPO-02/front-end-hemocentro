@@ -6,11 +6,11 @@ import {
   ScrollView,
   Pressable,
   StatusBar,
-  Alert,
   Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useFeedback } from "../contexts/FeedbackContext";
 
 // Tenta importar router e useLocalSearchParams com fallback seguro
 let router;
@@ -21,12 +21,13 @@ try {
   useLocalSearchParams = expoRouter.useLocalSearchParams;
 } catch {
   router = {
-    back: () => console.log("Voltar tela"),
-    replace: (route) => console.log("Substituir rota por:", route),
+    back: () => {},
+    replace: () => {},
   };
 }
 
 export default function PreviaAlertaScreen() {
+  const { mostrarFeedback } = useFeedback();
   const params = useLocalSearchParams();
   const tipo = params.tipo || "O-";
   const raio = params.raio || "10";
@@ -41,24 +42,26 @@ export default function PreviaAlertaScreen() {
   };
 
   const handleNotificacoes = () => {
-    Alert.alert("Notificações", "Nenhuma nova notificação pendente.");
+    mostrarFeedback({
+      tipo: "radar",
+      titulo: "Notificações",
+      mensagem: "Nenhuma nova notificação pendente.",
+      textoBotao: "Entendi",
+    });
   };
 
   const handleEnviarAlerta = () => {
-    Alert.alert(
-      "Alerta Disparado com Sucesso!",
-      `O radar inteligente transmitiu a notificação para 47 doadores elegíveis de ${tipo} em um raio de ${raio} km.`,
-      [
-        {
-          text: "Voltar ao Início",
-          onPress: () => {
-            if (router && router.replace) {
-              router.replace("/tab");
-            }
-          },
-        },
-      ]
-    );
+    mostrarFeedback({
+      tipo: "radar",
+      titulo: "Alerta Disparado com Sucesso!",
+      mensagem: `O radar inteligente transmitiu a notificação para 47 doadores elegíveis de ${tipo} em um raio de ${raio} km.`,
+      textoBotao: "Voltar ao Início",
+      onConfirm: () => {
+        if (router && router.replace) {
+          router.replace("/tab");
+        }
+      },
+    });
   };
 
   return (

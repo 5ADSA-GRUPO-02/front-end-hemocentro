@@ -17,7 +17,9 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
  * @param {string} titulo - Título em destaque
  * @param {string} mensagem - Texto explicativo
  * @param {string} textoBotao - Texto do botão de confirmação
- * @param {function} onConfirm - Ação disparada ao clicar no botão
+ * @param {function} onConfirm - Ação disparada ao clicar no botão de confirmação
+ * @param {string|null} textoBotaoCancelar - Texto opcional do botão de cancelamento
+ * @param {function|null} onCancel - Ação opcional ao clicar no botão de cancelamento
  */
 export default function FeedbackModal({
   visible = false,
@@ -26,6 +28,8 @@ export default function FeedbackModal({
   mensagem = "Operação realizada com sucesso no sistema.",
   textoBotao = "Concluir",
   onConfirm,
+  textoBotaoCancelar = null,
+  onCancel = null,
 }) {
   const configuracaoTipo = {
     sucesso: {
@@ -85,17 +89,43 @@ export default function FeedbackModal({
           {/* Mensagem Explicativa */}
           <Text style={styles.message}>{mensagem}</Text>
 
-          {/* Botão de Ação */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.confirmButton,
-              { backgroundColor: estiloAtual.corBotao },
-              pressed && styles.buttonPressed,
-            ]}
-            onPress={onConfirm}
-          >
-            <Text style={styles.confirmButtonText}>{textoBotao}</Text>
-          </Pressable>
+          {/* Botões de Ação */}
+          {textoBotaoCancelar ? (
+            <View style={styles.actionsRow}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={onCancel}
+              >
+                <Text style={styles.cancelButtonText}>{textoBotaoCancelar}</Text>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.confirmButton,
+                  styles.confirmButtonHalf,
+                  { backgroundColor: estiloAtual.corBotao },
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={onConfirm}
+              >
+                <Text style={styles.confirmButtonText}>{textoBotao}</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              style={({ pressed }) => [
+                styles.confirmButton,
+                { backgroundColor: estiloAtual.corBotao },
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={onConfirm}
+            >
+              <Text style={styles.confirmButtonText}>{textoBotao}</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </Modal>
@@ -146,6 +176,30 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginBottom: 26,
     paddingHorizontal: 8,
+  },
+  actionsRow: {
+    width: "100%",
+    flexDirection: "row",
+    gap: 12,
+  },
+  cancelButton: {
+    flex: 1,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  cancelButtonText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#475569",
+  },
+  confirmButtonHalf: {
+    flex: 1,
+    width: undefined,
   },
   confirmButton: {
     width: "100%",

@@ -7,7 +7,6 @@ import {
   ScrollView,
   Pressable,
   StatusBar,
-  Alert,
   ActivityIndicator,
   RefreshControl,
   Modal,
@@ -18,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import api from "../../services/api";
+import { useFeedback } from "../../contexts/FeedbackContext";
 
 const CORES = {
   vermelho: "#A72730",
@@ -32,6 +32,7 @@ const CORES = {
 };
 
 export default function ValidacaoDoacoesScreen() {
+  const { mostrarFeedback } = useFeedback();
   const [doacoes, setDoacoes] = useState([]);
   const [statusFiltro, setStatusFiltro] = useState("Pendente");
 
@@ -125,20 +126,14 @@ export default function ValidacaoDoacoesScreen() {
   // -------------------------------------------------
 
   const confirmarAprovacao = (doacao) => {
-    Alert.alert(
-      "Confirmar doação",
-      `Deseja aprovar a doação de ${doacao.nome_doador || "este doador"}?`,
-      [
-        {
-          text: "Cancelar",
-          style: "cancel",
-        },
-        {
-          text: "Aprovar",
-          onPress: () => aprovarDoacao(doacao),
-        },
-      ]
-    );
+    mostrarFeedback({
+      tipo: "alerta",
+      titulo: "Confirmar doação",
+      mensagem: `Deseja aprovar a doação de ${doacao.nome_doador || "este doador"}?`,
+      textoBotao: "Aprovar",
+      textoBotaoCancelar: "Cancelar",
+      onConfirm: () => aprovarDoacao(doacao),
+    });
   };
 
   const aprovarDoacao = async (doacao) => {
@@ -151,10 +146,12 @@ export default function ValidacaoDoacoesScreen() {
         `/hemocentro/doacoes/${doacao.id}/aprovar`
       );
 
-      Alert.alert(
-        "Doação aprovada!",
-        "A doação foi confirmada com sucesso."
-      );
+      mostrarFeedback({
+        tipo: "sucesso",
+        titulo: "Doação aprovada!",
+        mensagem: "A doação foi confirmada com sucesso.",
+        textoBotao: "Concluir",
+      });
 
       await carregarDoacoes(true);
     } catch (error) {
@@ -163,11 +160,14 @@ export default function ValidacaoDoacoesScreen() {
         error?.response?.data || error?.message
       );
 
-      Alert.alert(
-        "Não foi possível aprovar",
-        error?.response?.data?.detail ||
-        "Ocorreu um erro ao aprovar esta doação."
-      );
+      mostrarFeedback({
+        tipo: "erro",
+        titulo: "Não foi possível aprovar",
+        mensagem:
+          error?.response?.data?.detail ||
+          "Ocorreu um erro ao aprovar esta doação.",
+        textoBotao: "Entendi",
+      });
     } finally {
       setProcessando(false);
     }
@@ -187,10 +187,12 @@ export default function ValidacaoDoacoesScreen() {
     if (!doacaoSelecionada || processando) return;
 
     if (!motivoRejeicao.trim()) {
-      Alert.alert(
-        "Motivo obrigatório",
-        "Informe o motivo da rejeição."
-      );
+      mostrarFeedback({
+        tipo: "alerta",
+        titulo: "Motivo obrigatório",
+        mensagem: "Informe o motivo da rejeição.",
+        textoBotao: "Entendi",
+      });
       return;
     }
 
@@ -208,10 +210,12 @@ export default function ValidacaoDoacoesScreen() {
       setDoacaoSelecionada(null);
       setMotivoRejeicao("");
 
-      Alert.alert(
-        "Doação rejeitada",
-        "A rejeição foi registrada com sucesso."
-      );
+      mostrarFeedback({
+        tipo: "sucesso",
+        titulo: "Doação rejeitada",
+        mensagem: "A rejeição foi registrada com sucesso.",
+        textoBotao: "Concluir",
+      });
 
       await carregarDoacoes(true);
     } catch (error) {
@@ -220,11 +224,14 @@ export default function ValidacaoDoacoesScreen() {
         error?.response?.data || error?.message
       );
 
-      Alert.alert(
-        "Não foi possível rejeitar",
-        error?.response?.data?.detail ||
-        "Ocorreu um erro ao rejeitar esta doação."
-      );
+      mostrarFeedback({
+        tipo: "erro",
+        titulo: "Não foi possível rejeitar",
+        mensagem:
+          error?.response?.data?.detail ||
+          "Ocorreu um erro ao rejeitar esta doação.",
+        textoBotao: "Entendi",
+      });
     } finally {
       setProcessando(false);
     }

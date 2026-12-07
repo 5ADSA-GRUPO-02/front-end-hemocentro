@@ -7,7 +7,6 @@ import {
   ScrollView,
   Pressable,
   StatusBar,
-  Alert,
   ActivityIndicator,
   RefreshControl,
   Modal,
@@ -18,6 +17,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import api from "../../services/api";
+import { useFeedback } from "../../contexts/FeedbackContext";
 
 let router;
 
@@ -25,7 +25,7 @@ try {
   router = require("expo-router").router;
 } catch {
   router = {
-    back: () => console.log("Voltar tela"),
+    back: () => {},
   };
 }
 
@@ -50,6 +50,7 @@ const FORMULARIO_INICIAL = {
 };
 
 export default function AlertasRadarScreen() {
+  const { mostrarFeedback } = useFeedback();
   const [alertas, setAlertas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -58,6 +59,7 @@ export default function AlertasRadarScreen() {
   const [salvando, setSalvando] = useState(false);
   const [formulario, setFormulario] = useState(FORMULARIO_INICIAL);
   const [filtroAtivo, setFiltroAtivo] = useState("Total");
+  const [alertaEmEdicao, setAlertaEmEdicao] = useState(null);
 
   // Carregar alertas do backend
   const carregarAlertas = useCallback(async (isRefresh = false) => {
@@ -92,15 +94,17 @@ export default function AlertasRadarScreen() {
         error?.response?.data || error?.message
       );
 
-      Alert.alert(
-        "Erro",
-        "Não foi possível carregar os alertas do Radar."
-      );
+      mostrarFeedback({
+        tipo: "erro",
+        titulo: "Erro",
+        mensagem: "Não foi possível carregar os alertas do Radar.",
+        textoBotao: "Entendi",
+      });
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [mostrarFeedback]);
 
   useEffect(() => {
     carregarAlertas();
@@ -114,125 +118,178 @@ export default function AlertasRadarScreen() {
     }));
   };
 
-  // Abrir formulário
-  const abrirModal = () => {
-    setFormulario(FORMULARIO_INICIAL);
-    setModalVisible(true);
-  };
+
+// Abrir formulário para criar um novo alerta
+const abrirModal = () => {
+  setAlertaEmEdicao(null);
+  setFormulario({ ...FORMULARIO_INICIAL });
+  setModalVisible(true);
+};
+
+// Abrir formulário para editar um alerta existente
+const abrirModalEdicao = (alerta) => {
+  setAlertaEmEdicao(alerta);
+
+  setFormulario({
+    tipo_sanguineo_alvo: alerta.tipo_sanguineo_alvo,
+    grau_urgencia: alerta.grau_urgencia,
+    raio_km: String(alerta.raio_km),
+    mensagem: alerta.mensagem || "",
+    duracao: alerta.duracao,
+  });
+
+  setModalVisible(true);
+};
 
   // Fechar formulário
-  const fecharModal = () => {
-    if (salvando) return;
-    setModalVisible(false);
+const fecharModal = () => {
+  if (salvando) return;
+
+  setModalVisible(false);
+  setAlertaEmEdicao(null);
+  setFormulario({ ...FORMULARIO_INICIAL });
+};
+
+
+const handleEmitirAlerta = async () => {
+  const raio = Number(formulario.raio_km);
+
+  if (!formulario.mensagem.trim()) {
+    mostrarFeedback({
+      tipo: "alerta",
+      titulo: "Atenção",
+      mensagem: "Informe a mensagem do alerta.",
+      textoBotao: "Entendi",
+    });
+    return;
+  }
+
+  if (!Number.isInteger(raio) || raio <= 0) {
+    mostrarFeedback({
+      tipo: "alerta",
+      titulo: "Atenção",
+      mensagem: "Informe um raio de alcance válido em quilômetros.",
+      textoBotao: "Entendi",
+    });
+    return;
+  }
+
+  const dados = {
+    tipo_sanguineo_alvo: formulario.tipo_sanguineo_alvo,
+    grau_urgencia: formulario.grau_urgencia,
+    raio_km: raio,
+    mensagem: formulario.mensagem.trim(),
+    duracao: formulario.duracao,
   };
 
-  // Emitir novo alerta
-  const handleEmitirAlerta = async () => {
-    const raio = Number(formulario.raio_km);
+  setSalvando(true);
 
-    if (!formulario.mensagem.trim()) {
-      Alert.alert("Atenção", "Informe a mensagem do alerta.");
-      return;
-    }
-
-    if (!Number.isInteger(raio) || raio <= 0) {
-      Alert.alert(
-        "Atenção",
-        "Informe um raio de alcance válido em quilômetros."
+  try {
+    if (alertaEmEdicao) {
+      // Atualizar alerta existente
+      await api.put(
+        `/hemocentro/alertas-radar/${alertaEmEdicao.id}`,
+        dados
       );
-      return;
-    }
-
-    const dados = {
-      tipo_sanguineo_alvo: formulario.tipo_sanguineo_alvo,
-      grau_urgencia: formulario.grau_urgencia,
-      raio_km: raio,
-      mensagem: formulario.mensagem.trim(),
-      duracao: formulario.duracao,
-    };
-
-    setSalvando(true);
-
-    try {
+    } else {
+      // Criar novo alerta
       await api.post("/hemocentro/alertas-radar", dados);
-
-      setModalVisible(false);
-      setFormulario(FORMULARIO_INICIAL);
-
-      Alert.alert(
-        "Sucesso",
-        "Alerta emitido com sucesso!"
-      );
-
-      await carregarAlertas();
-    } catch (error) {
-      console.warn(
-        "Erro ao emitir alerta:",
-        error?.response?.data || error?.message
-      );
-
-      const mensagemErro =
-        error?.response?.data?.detail ||
-        "Não foi possível emitir o alerta. Tente novamente.";
-
-      Alert.alert("Erro ao emitir alerta", String(mensagemErro));
-    } finally {
-      setSalvando(false);
     }
-  };
+
+    setModalVisible(false);
+    setFormulario({ ...FORMULARIO_INICIAL });
+
+    const estavaEditando = !!alertaEmEdicao;
+
+    setAlertaEmEdicao(null);
+
+    mostrarFeedback({
+      tipo: "sucesso",
+      titulo: "Sucesso",
+      mensagem: estavaEditando
+        ? "Alerta atualizado com sucesso!"
+        : "Alerta emitido com sucesso!",
+      textoBotao: "Concluir",
+    });
+
+    await carregarAlertas();
+
+  } catch (error) {
+    console.warn(
+      "Erro ao salvar alerta:",
+      error?.response?.data || error?.message
+    );
+
+    const detalhe = error?.response?.data?.detail;
+
+    const mensagemErro = Array.isArray(detalhe)
+      ? detalhe.map((item) => item.msg).join("\n")
+      : detalhe || "Não foi possível salvar o alerta. Tente novamente.";
+
+    mostrarFeedback({
+      tipo: "erro",
+      titulo: alertaEmEdicao
+        ? "Erro ao atualizar alerta"
+        : "Erro ao emitir alerta",
+      mensagem: String(mensagemErro),
+      textoBotao: "Entendi",
+    });
+
+  } finally {
+    setSalvando(false);
+  }
+};
+
 
   // Encerrar alerta
   const handleEncerrarAlerta = (alerta) => {
-    Alert.alert(
-      "Encerrar alerta",
-      `Deseja realmente encerrar o alerta para ${alerta.tipo_sanguineo_alvo}?`,
-      [
-        {
-          text: "Cancelar",
-          style: "cancel",
-        },
-        {
-          text: "Encerrar",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await api.patch(
-                `/hemocentro/alertas-radar/${alerta.id}/status`,
-                null,
-                {
-                  params: {
-                    novo_status: "Encerrado",
-                  },
-                }
-              );
-
-              setAlertas((anteriores) =>
-                anteriores.map((item) =>
-                  item.id === alerta.id
-                    ? { ...item, status_alerta: "Encerrado" }
-                    : item
-                )
-              );
-
-              Alert.alert(
-                "Sucesso",
-                "Alerta encerrado com sucesso."
-              );
-            } catch (error) {
-              console.warn(
-                "Erro ao encerrar alerta:",
-                error?.response?.data || error?.message
-              );
-
-              Alert.alert(
-                "Erro",
-                "Não foi possível encerrar o alerta."
-              );
+    mostrarFeedback({
+      tipo: "alerta",
+      titulo: "Encerrar alerta",
+      mensagem: `Deseja realmente encerrar o alerta para ${alerta.tipo_sanguineo_alvo}?`,
+      textoBotao: "Encerrar",
+      textoBotaoCancelar: "Cancelar",
+      onConfirm: async () => {
+        try {
+          await api.patch(
+            `/hemocentro/alertas-radar/${alerta.id}/status`,
+            null,
+            {
+              params: {
+                novo_status: "Encerrado",
+              },
             }
-          },
-        },
-      ]
-    );
+          );
+
+          setAlertas((anteriores) =>
+            anteriores.map((item) =>
+              item.id === alerta.id
+                ? { ...item, status_alerta: "Encerrado" }
+                : item
+            )
+          );
+
+          mostrarFeedback({
+            tipo: "sucesso",
+            titulo: "Sucesso",
+            mensagem: "Alerta encerrado com sucesso.",
+            textoBotao: "Concluir",
+          });
+        } catch (error) {
+          console.warn(
+            "Erro ao encerrar alerta:",
+            error?.response?.data || error?.message
+          );
+
+          mostrarFeedback({
+            tipo: "erro",
+            titulo: "Erro",
+            mensagem: "Não foi possível encerrar o alerta.",
+            textoBotao: "Entendi",
+          });
+        }
+      },
+    });
   };
 
   const handleVoltar = () => {
@@ -460,28 +517,55 @@ export default function AlertasRadarScreen() {
           </Text>
         </View>
 
-        {/* Encerrar alerta */}
-        {isAtivo && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.closeAlertButton,
-              pressed && styles.buttonPressed,
-            ]}
-            onPress={() => handleEncerrarAlerta(alerta)}
-          >
-            <MaterialCommunityIcons
-              name="close-circle-outline"
-              size={17}
-              color="#64748B"
-            />
-            <Text style={styles.closeAlertText}>
-              Encerrar alerta
-            </Text>
-          </Pressable>
-        )}
+        
+{/* Ações do alerta */}
+{isAtivo && (
+  <View style={styles.alertActions}>
+
+    {/* Editar */}
+    <Pressable
+      style={({ pressed }) => [
+        styles.editAlertButton,
+        pressed && styles.buttonPressed,
+      ]}
+      onPress={() => abrirModalEdicao(alerta)}
+    >
+      <MaterialCommunityIcons
+        name="pencil-outline"
+        size={17}
+        color="#A72730"
+      />
+
+      <Text style={styles.editAlertText}>
+        Editar alerta
+      </Text>
+    </Pressable>
+
+    {/* Encerrar */}
+    <Pressable
+      style={({ pressed }) => [
+        styles.closeAlertButton,
+        pressed && styles.buttonPressed,
+      ]}
+      onPress={() => handleEncerrarAlerta(alerta)}
+    >
+      <MaterialCommunityIcons
+        name="close-circle-outline"
+        size={17}
+        color="#64748B"
+      />
+
+      <Text style={styles.closeAlertText}>
+        Encerrar alerta
+      </Text>
+    </Pressable>
+
+  </View>
+)}
       </View>
     );
-  };
+  }
+
 
 
   // Componente para seleção de opções
@@ -735,13 +819,15 @@ export default function AlertasRadarScreen() {
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>
-                  Novo alerta
-                </Text>
+               <Text style={styles.modalTitle}>
+  {alertaEmEdicao ? "Editar alerta" : "Novo alerta"}
+</Text>
 
-                <Text style={styles.modalSubtitle}>
-                  Configure o alerta do Radar Inteligente
-                </Text>
+<Text style={styles.modalSubtitle}>
+  {alertaEmEdicao
+    ? "Atualize as informações do alerta"
+    : "Configure o alerta do Radar Inteligente"}
+</Text>
               </View>
 
               <Pressable
@@ -852,14 +938,14 @@ export default function AlertasRadarScreen() {
                 ) : (
                   <>
                     <MaterialCommunityIcons
-                      name="send"
-                      size={19}
-                      color="#FFFFFF"
-                    />
+  name={alertaEmEdicao ? "content-save-outline" : "send"}
+  size={19}
+  color="#FFFFFF"
+/>
 
-                    <Text style={styles.submitButtonText}>
-                      Emitir alerta
-                    </Text>
+<Text style={styles.submitButtonText}>
+  {alertaEmEdicao ? "Salvar alterações" : "Emitir alerta"}
+</Text>
                   </>
                 )}
               </Pressable>
@@ -1165,23 +1251,6 @@ metricLabel: {
     marginTop: 16,
   },
 
-  closeAlertButton: {
-    height: 45,
-    backgroundColor: "#F4F7FA",
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 7,
-  },
-
-  closeAlertText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1D3557",
-  },
 
   emptyContainer: {
     backgroundColor: "#FFFFFF",
@@ -1362,7 +1431,8 @@ creationDate: {
 },
 
 closeAlertButton: {
-  height: 39,
+  flex: 1,
+  height: 42,
   backgroundColor: "#F8FAFC",
   borderRadius: 9,
   borderWidth: 1,
@@ -1371,12 +1441,35 @@ closeAlertButton: {
   justifyContent: "center",
   alignItems: "center",
   gap: 6,
-  marginTop: 12,
 },
 
 closeAlertText: {
   fontSize: 12,
   fontWeight: "700",
   color: "#64748B",
+},
+alertActions: {
+  flexDirection: "row",
+  gap: 9,
+  marginTop: 12,
+},
+
+editAlertButton: {
+  flex: 1,
+  height: 42,
+  backgroundColor: "#FCEEEF",
+  borderRadius: 9,
+  borderWidth: 1,
+  borderColor: "#E8C4C7",
+  flexDirection: "row",
+  justifyContent: "center",
+  alignItems: "center",
+  gap: 6,
+},
+
+editAlertText: {
+  fontSize: 12,
+  fontWeight: "700",
+  color: "#A72730",
 },
 });

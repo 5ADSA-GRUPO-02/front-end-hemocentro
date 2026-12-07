@@ -7,12 +7,12 @@ import {
   Pressable,
   StatusBar,
   TextInput,
-  Alert,
   Platform,
   KeyboardAvoidingView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useFeedback } from "../contexts/FeedbackContext";
 
 // Tenta importar router com fallback seguro
 let router;
@@ -20,12 +20,13 @@ try {
   router = require("expo-router").router;
 } catch {
   router = {
-    back: () => console.log("Voltar tela"),
-    push: (route) => console.log("Navegar para:", route),
+    back: () => {},
+    push: () => {},
   };
 }
 
 export default function CriarAlertaScreen() {
+  const { mostrarFeedback } = useFeedback();
   const [tipoSelecionado, setTipoSelecionado] = useState("O-");
   const [urgencia, setUrgencia] = useState("Crítico");
   const [raio, setRaio] = useState(10);
@@ -45,7 +46,12 @@ export default function CriarAlertaScreen() {
   };
 
   const handleNotificacoes = () => {
-    Alert.alert("Alertas", "Central de notificações do radar de proximidade.");
+    mostrarFeedback({
+      tipo: "radar",
+      titulo: "Alertas",
+      mensagem: "Central de notificações do radar de proximidade.",
+      textoBotao: "Entendi",
+    });
   };
 
   const handleContinuar = () => {

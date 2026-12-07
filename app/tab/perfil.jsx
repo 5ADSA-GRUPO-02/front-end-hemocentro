@@ -6,11 +6,11 @@ import {
   ScrollView,
   Pressable,
   StatusBar,
-  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { limparSessao, obterDadosSessao } from "../../services/authStorage";
+import { useFeedback } from "../../contexts/FeedbackContext";
 
 // Tenta importar router com fallback seguro
 let router;
@@ -18,11 +18,12 @@ try {
   router = require("expo-router").router;
 } catch {
   router = {
-    replace: (route) => console.log("Substituir rota por:", route),
+    replace: () => {},
   };
 }
 
 export default function PerfilHemocentroScreen() {
+  const { mostrarFeedback } = useFeedback();
   const [sessao, setSessao] = useState(null);
 
   useEffect(() => {
@@ -36,27 +37,28 @@ export default function PerfilHemocentroScreen() {
   }, []);
 
   const handleItemPress = (titulo) => {
-    Alert.alert(titulo, `Gerenciamento de "${titulo}" da instituição.`);
+    mostrarFeedback({
+      tipo: "alerta",
+      titulo,
+      mensagem: `Gerenciamento de "${titulo}" da instituição.`,
+      textoBotao: "Entendi",
+    });
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      "Sair da conta",
-      "Deseja realmente encerrar a sessão deste hemocentro?",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Sair",
-          style: "destructive",
-          onPress: async () => {
-            await limparSessao();
-            if (router && router.replace) {
-              router.replace("/");
-            }
-          },
-        },
-      ]
-    );
+    mostrarFeedback({
+      tipo: "alerta",
+      titulo: "Sair da conta",
+      mensagem: "Deseja realmente encerrar a sessão deste hemocentro?",
+      textoBotao: "Sair",
+      textoBotaoCancelar: "Cancelar",
+      onConfirm: async () => {
+        await limparSessao();
+        if (router && router.replace) {
+          router.replace("/");
+        }
+      },
+    });
   };
 
   return (

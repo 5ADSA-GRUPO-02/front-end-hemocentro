@@ -6,13 +6,13 @@ import {
   ScrollView,
   Pressable,
   StatusBar,
-  Alert,
   ActivityIndicator,
   RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import api from "../../services/api";
+import { useFeedback } from "../../contexts/FeedbackContext";
 
 // Tenta importar router com fallback seguro
 let router;
@@ -20,12 +20,13 @@ try {
   router = require("expo-router").router;
 } catch {
   router = {
-    back: () => console.log("Voltar tela"),
-    push: (route) => console.log("Navegar para:", route),
+    back: () => {},
+    push: () => {},
   };
 }
 
 export default function CampanhasHemocentroScreen() {
+  const { mostrarFeedback } = useFeedback();
 const [campanhas, setCampanhas] = useState([]);
 const [filtroAtivo, setFiltroAtivo] = useState("Total");
 
@@ -73,15 +74,16 @@ const campanhasFiltradas =
       const response = await api.get("/hemocentro/campanhas");
     if (Array.isArray(response.data)) {
       const mapeadas = response.data.map((c) => ({
-        id: String(c.id),
-        titulo: c.nome_campanha,
-        periodo: formatarPeriodo(c.data_inicio, c.data_fim),
-        status: c.status || "Ativa",
-        arrecadado: Number(c.total_arrecadado) || 0,
-        meta: Number(c.meta_doacoes) || 0,
-        descricao: c.descricao,
-        foco: c.tipos_sanguineos_foco,
-      }));
+  id: String(c.id),
+  titulo: c.nome_campanha,
+  periodo: formatarPeriodo(c.data_inicio, c.data_fim),
+  status: c.status || "Ativa",
+  arrecadado: Number(c.total_arrecadado) || 0,
+  meta: Number(c.meta_doacoes) || 0,
+  descricao: c.descricao,
+  foco: c.tipos_sanguineos_foco,
+  dadosOriginais: c,
+}));
 
       setCampanhas(mapeadas);
     } else {
@@ -91,16 +93,18 @@ const campanhasFiltradas =
     } catch (error) {
   console.warn("Aviso ao carregar campanhas do backend:", error?.message);
 
-  Alert.alert(
-    "Erro",
-    "Não foi possível carregar as campanhas. Tente novamente."
-  );
+  mostrarFeedback({
+    tipo: "erro",
+    titulo: "Erro",
+    mensagem: "Não foi possível carregar as campanhas. Tente novamente.",
+    textoBotao: "Entendi",
+  });
 
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [mostrarFeedback]);
 
   useEffect(() => {
     carregarCampanhas();
@@ -111,6 +115,15 @@ const campanhasFiltradas =
       router.push("/criarCampanha");
     }
   };
+  const handleEditarCampanha = (campanha) => {
+  router.push({
+    pathname: "/criarCampanha",
+    params: {
+      campanhaId: campanha.id,
+      campanha: JSON.stringify(campanha.dadosOriginais),
+    },
+  });
+};
 
   const handleVoltar = () => {
     if (router && router.back) {
@@ -122,30 +135,32 @@ const campanhasFiltradas =
     const novoStatus = campanha.status === "Ativa" ? "Finalizada" : "Ativa";
     const acaoTexto = campanha.status === "Ativa" ? "encerrar" : "reativar";
 
-    Alert.alert(
-      "Gerenciar Campanha",
-      `Deseja ${acaoTexto} a campanha "${campanha.titulo}"?`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Confirmar",
-          onPress: async () => {
-            try {
-              await api.patch(
-                `/hemocentro/campanhas/${campanha.id}/status?novo_status=${novoStatus}`
-              );
-              setCampanhas((anteriores) =>
-                anteriores.map((c) =>
-                  c.id === campanha.id ? { ...c, status: novoStatus } : c
-                )
-              );
-            } catch (err) {
-              Alert.alert("Erro", "Não foi possível atualizar o status da campanha.");
-            }
-          },
-        },
-      ]
-    );
+    mostrarFeedback({
+      tipo: "alerta",
+      titulo: "Gerenciar Campanha",
+      mensagem: `Deseja ${acaoTexto} a campanha "${campanha.titulo}"?`,
+      textoBotao: "Confirmar",
+      textoBotaoCancelar: "Cancelar",
+      onConfirm: async () => {
+        try {
+          await api.patch(
+            `/hemocentro/campanhas/${campanha.id}/status?novo_status=${novoStatus}`
+          );
+          setCampanhas((anteriores) =>
+            anteriores.map((c) =>
+              c.id === campanha.id ? { ...c, status: novoStatus } : c
+            )
+          );
+        } catch (err) {
+          mostrarFeedback({
+            tipo: "erro",
+            titulo: "Erro",
+            mensagem: "Não foi possível atualizar o status da campanha.",
+            textoBotao: "Entendi",
+          });
+        }
+      },
+    });
   };
 
 const handleVerResultados = (campanha) => {
@@ -157,16 +172,19 @@ const handleVerResultados = (campanha) => {
       ? Math.round((arrecadado / meta) * 100)
       : 0;
 
-  Alert.alert(
-    `Resultados: ${campanha.titulo}`,
-    `• Status: ${campanha.status}\n` +
+  mostrarFeedback({
+    tipo: "sucesso",
+    titulo: `Resultados: ${campanha.titulo}`,
+    mensagem:
+      `• Status: ${campanha.status}\n` +
       `• Período: ${campanha.periodo}\n` +
       `• Arrecadado: ${arrecadado} bolsas\n` +
       `• Meta: ${meta} bolsas\n` +
       `• Progresso: ${percentual}%\n` +
       (campanha.foco ? `• Foco: ${campanha.foco}\n` : "") +
-      (campanha.descricao ? `\nDescrição: ${campanha.descricao}` : "")
-  );
+      (campanha.descricao ? `\nDescrição: ${campanha.descricao}` : ""),
+    textoBotao: "Fechar",
+  });
 };
 
   return (
@@ -449,26 +467,22 @@ const handleVerResultados = (campanha) => {
           {/* Ações */}
           <View style={styles.cardActionsRow}>
             <Pressable
-              style={({ pressed }) => [
-                styles.actionButtonEdit,
-                pressed && styles.buttonPressed,
-              ]}
-              onPress={() => handleAlternarStatus(campanha)}
-            >
-              <MaterialCommunityIcons
-                name={
-                  isAtiva
-                    ? "check-circle-outline"
-                    : "refresh"
-                }
-                size={16}
-                color="#64748B"
-              />
+  style={({ pressed }) => [
+    styles.actionButtonEdit,
+    pressed && styles.buttonPressed,
+  ]}
+  onPress={() => handleEditarCampanha(campanha)}
+>
+  <MaterialCommunityIcons
+    name="pencil-outline"
+    size={16}
+    color="#1D3557"
+  />
 
-              <Text style={styles.actionButtonEditText}>
-                {isAtiva ? "Encerrar" : "Reativar"}
-              </Text>
-            </Pressable>
+  <Text style={styles.actionButtonEditText}>
+    Editar
+  </Text>
+</Pressable>
 
             <Pressable
               style={({ pressed }) => [
@@ -725,21 +739,20 @@ const styles = StyleSheet.create({
   cardActionsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
-  },
-
-  actionButtonEdit: {
-    flex: 1,
-    height: 39,
-    backgroundColor: "#F8FAFC",
-    borderRadius: 9,
-    justifyContent: "center",
-    alignItems: "center",
-    flexDirection: "row",
     gap: 6,
-    borderWidth: 1,
-    borderColor: "#E8ECF1",
   },
+actionButtonEdit: {
+  flex: 1,
+  height: 39,
+  backgroundColor: "#F8FAFC",
+  borderRadius: 9,
+  justifyContent: "center",
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 4,
+  borderWidth: 1,
+  borderColor: "#E8ECF1",
+},
 
   actionButtonEditText: {
     fontSize: 12,

@@ -7,13 +7,13 @@ import {
   ScrollView,
   Pressable,
   StatusBar,
-  Alert,
   ActivityIndicator,
   RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import api from "../../services/api";
+import { useFeedback } from "../../contexts/FeedbackContext";
 
 // Tenta importar router com fallback seguro
 let router;
@@ -22,7 +22,7 @@ try {
   router = require("expo-router").router;
 } catch {
   router = {
-    back: () => console.log("Voltar tela"),
+    back: () => {},
   };
 }
 
@@ -92,6 +92,7 @@ const mapearEstoque = (item) => {
 };
 
 export default function EstoquesHemocentroScreen() {
+  const { mostrarFeedback } = useFeedback();
   const [filtroAtivo, setFiltroAtivo] = useState("Todos");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -152,7 +153,12 @@ export default function EstoquesHemocentroScreen() {
     if (ajustesEmAndamento.includes(tipo)) return;
 
     if (delta < 0 && itemAtual.quantidade <= 0) {
-      Alert.alert("Estoque vazio", "Não existem bolsas para remover.");
+      mostrarFeedback({
+        tipo: "alerta",
+        titulo: "Estoque vazio",
+        mensagem: "Não existem bolsas para remover.",
+        textoBotao: "Entendi",
+      });
       return;
     }
 
@@ -194,7 +200,12 @@ export default function EstoquesHemocentroScreen() {
         error?.response?.data?.detail ||
         `Não foi possível registrar o ajuste de ${tipo} no servidor.`;
 
-      Alert.alert("Erro ao atualizar estoque", mensagem);
+      mostrarFeedback({
+        tipo: "erro",
+        titulo: "Erro ao atualizar estoque",
+        mensagem,
+        textoBotao: "Entendi",
+      });
 
       // Busca novamente os valores reais do banco
       await carregarEstoques();
@@ -222,22 +233,21 @@ export default function EstoquesHemocentroScreen() {
         .map((item) => `${item.tipo} (${item.quantidade} bolsas)`)
         .join(", ");
 
-      Alert.alert(
-        "Alerta de Estoque Crítico",
-        `Os seguintes tipos estão em nível crítico: ${nomes}.\n\nRecomenda-se acionar o Radar Inteligente para mobilizar doadores.`,
-        [
-          { text: "Entendido", style: "cancel" },
-          {
-            text: "Ir para Home",
-            onPress: handleVoltar,
-          },
-        ]
-      );
+      mostrarFeedback({
+        tipo: "radar",
+        titulo: "Alerta de Estoque Crítico",
+        mensagem: `Os seguintes tipos estão em nível crítico: ${nomes}.\n\nRecomenda-se acionar o Radar Inteligente para mobilizar doadores.`,
+        textoBotao: "Ir para Home",
+        textoBotaoCancelar: "Entendido",
+        onConfirm: handleVoltar,
+      });
     } else {
-      Alert.alert(
-        "Estoque Saudável",
-        "Nenhum tipo sanguíneo está em nível crítico no momento."
-      );
+      mostrarFeedback({
+        tipo: "sucesso",
+        titulo: "Estoque Saudável",
+        mensagem: "Nenhum tipo sanguíneo está em nível crítico no momento.",
+        textoBotao: "Concluir",
+      });
     }
   };
 

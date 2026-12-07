@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useLocalSearchParams } from "expo-router";
 import {
   View,
   Text,
@@ -15,20 +16,29 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import api from "../services/api";
+import { useFeedback } from "../contexts/FeedbackContext";
 
 let router;
 try {
   router = require("expo-router").router;
 } catch {
   router = {
-    back: () => console.log("Voltar tela"),
-    push: (route) => console.log("Navegar para:", route),
+    back: () => {},
+    push: () => {},
   };
 }
 
 const TIPOS_SANGUINEOS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 export default function CriarCampanhaScreen() {
+  const { mostrarFeedback } = useFeedback();
+  const params = useLocalSearchParams();
+
+const campanhaId = params.campanhaId
+  ? String(params.campanhaId)
+  : null;
+
+const modoEdicao = Boolean(campanhaId);
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [dataInicio, setDataInicio] = useState("");
@@ -38,6 +48,55 @@ export default function CriarCampanhaScreen() {
   const [modalSucessoVisible, setModalSucessoVisible] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erros, setErros] = useState({});
+
+  useEffect(() => {
+  if (!modoEdicao) return;
+
+  try {
+    const campanha = params.campanha
+      ? JSON.parse(params.campanha)
+      : null;
+
+    if (!campanha) {
+      mostrarFeedback({
+        tipo: "erro",
+        titulo: "Erro",
+        mensagem: "Não foi possível carregar os dados da campanha.",
+        textoBotao: "Entendi",
+      });
+      return;
+    }
+
+    setNome(campanha.nome_campanha || "");
+    setDescricao(campanha.descricao || "");
+
+    setDataInicio(
+      campanha.data_inicio
+        ? formatarDataInput(campanha.data_inicio.split("-").reverse().join(""))
+        : ""
+    );
+
+    setDataFim(
+      campanha.data_fim
+        ? formatarDataInput(campanha.data_fim.split("-").reverse().join(""))
+        : ""
+    );
+
+    setMeta(String(campanha.meta_doacoes || ""));
+
+    setTiposSelecionados(
+      campanha.tipos_sanguineos_foco
+        ? campanha.tipos_sanguineos_foco
+            .split(",")
+            .map((tipo) => tipo.trim())
+            .filter(Boolean)
+        : []
+    );
+
+  } catch (error) {
+    console.error("Erro ao carregar campanha para edição:", error);
+  }
+}, [modoEdicao, params.campanha]);
 
   const handleVoltar = () => {
     if (router && router.back) router.back();
@@ -88,38 +147,90 @@ export default function CriarCampanhaScreen() {
     return Object.keys(e).length === 0;
   };
 
-  const handleSalvar = async () => {
-    if (!validar()) return;
+ const handleSalvar = async () => {
+  if (!validar()) return;
 
-    setSalvando(true);
-    try {
-      await api.post("/hemocentro/campanhas", {
-        nome_campanha: nome.trim(),
-        descricao: descricao.trim() || undefined,
-        tipos_sanguineos_foco: tiposSelecionados.join(", "),
-        data_inicio: formatarDataISO(dataInicio),
-        data_fim: formatarDataISO(dataFim),
-        horario_funcionamento: "08:00 às 17:00",
-        meta_doacoes: parseInt(meta, 10),
-      });
+  const inicioISO = formatarDataISO(dataInicio);
+  const fimISO = formatarDataISO(dataFim);
 
-      setModalSucessoVisible(true);
-    } catch (error) {
-      let detalhe = "Não foi possível cadastrar a campanha no momento.";
-      if (error.response?.data?.detail) {
-        const d = error.response.data.detail;
-        if (Array.isArray(d)) {
-          detalhe = d.map((item) => item.msg || JSON.stringify(item)).join(", ");
-        } else if (typeof d === "string") {
-          detalhe = d;
-        }
-      }
-      console.error("Erro ao criar campanha:", detalhe);
-      Alert.alert("Erro ao criar campanha", detalhe);
-    } finally {
-      setSalvando(false);
+  const dataInicioObj = new Date(`${inicioISO}T00:00:00`);
+  const dataFimObj = new Date(`${fimISO}T00:00:00`);
+
+  if (
+    isNaN(dataInicioObj.getTime()) ||
+    isNaN(dataFimObj.getTime()) ||
+    dataFimObj < dataInicioObj
+  ) {
+    mostrarFeedback({
+      tipo: "erro",
+      titulo: "Período inválido",
+      mensagem: "A data de encerramento não pode ser anterior à data de início.",
+      textoBotao: "Entendi",
+    });
+    return;
+  }
+
+  setSalvando(true);
+
+  try {
+    const campanhaOriginal = modoEdicao && params.campanha
+      ? JSON.parse(params.campanha)
+      : {};
+
+    const dadosCampanha = {
+      nome_campanha: nome.trim(),
+      descricao: descricao.trim() || null,
+      imagem_banner_url: campanhaOriginal.imagem_banner_url || null,
+      tipos_sanguineos_foco: tiposSelecionados.join(", "),
+      data_inicio: inicioISO,
+      data_fim: fimISO,
+      horario_funcionamento:
+        campanhaOriginal.horario_funcionamento || "08:00 às 17:00",
+      meta_doacoes: parseInt(meta, 10),
+    };
+
+    if (modoEdicao) {
+      await api.put(
+        `/hemocentro/campanhas/${campanhaId}`,
+        dadosCampanha
+      );
+    } else {
+      await api.post(
+        "/hemocentro/campanhas",
+        dadosCampanha
+      );
     }
-  };
+
+    setModalSucessoVisible(true);
+
+  } catch (error) {
+    let detalhe = modoEdicao
+      ? "Não foi possível atualizar a campanha."
+      : "Não foi possível cadastrar a campanha no momento.";
+
+    if (error.response?.data?.detail) {
+      const d = error.response.data.detail;
+
+      if (Array.isArray(d)) {
+        detalhe = d.map((item) => item.msg || JSON.stringify(item)).join(", ");
+      } else if (typeof d === "string") {
+        detalhe = d;
+      }
+    }
+
+    console.error("Erro ao salvar campanha:", detalhe);
+
+    mostrarFeedback({
+      tipo: "erro",
+      titulo: modoEdicao ? "Erro ao editar campanha" : "Erro ao criar campanha",
+      mensagem: detalhe,
+      textoBotao: "Entendi",
+    });
+
+  } finally {
+    setSalvando(false);
+  }
+};
 
   const handleFecharSucesso = () => {
     setModalSucessoVisible(false);
@@ -157,7 +268,9 @@ export default function CriarCampanhaScreen() {
                 />
               </Pressable>
 
-              <Text style={styles.headerTitle}>Nova Campanha</Text>
+              <Text style={styles.headerTitle}>
+  {modoEdicao ? "Editar Campanha" : "Nova Campanha"}
+</Text>
 
               <View style={styles.iconButton} />
             </View>
@@ -343,7 +456,9 @@ export default function CriarCampanhaScreen() {
                     color="#FFFFFF"
                     style={styles.btnIcon}
                   />
-                  <Text style={styles.buttonPrimaryText}>Criar Campanha</Text>
+                  <Text style={styles.buttonPrimaryText}>
+  {modoEdicao ? "Salvar Alterações" : "Criar Campanha"}
+</Text>
                 </>
               )}
             </Pressable>
@@ -368,12 +483,16 @@ export default function CriarCampanhaScreen() {
               />
             </View>
 
-            <Text style={styles.modalTitle}>Campanha Criada!</Text>
+            <Text style={styles.modalTitle}>
+  {modoEdicao ? "Campanha Atualizada!" : "Campanha Criada!"}
+</Text>
             <Text style={styles.modalBody}>
-              A campanha{" "}
-              <Text style={styles.modalHighlight}>{nome}</Text> foi lancada
-              com sucesso e ja esta visivel para os doadores.
-            </Text>
+  A campanha{" "}
+  <Text style={styles.modalHighlight}>{nome}</Text>{" "}
+  {modoEdicao
+    ? "foi atualizada com sucesso."
+    : "foi lançada com sucesso e já está visível para os doadores."}
+</Text>
 
             <View style={styles.modalInfoRow}>
               <View style={styles.modalInfoItem}>

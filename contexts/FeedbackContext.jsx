@@ -1,4 +1,3 @@
-
 import React, {
   createContext,
   useCallback,
@@ -17,6 +16,8 @@ export function FeedbackProvider({ children }) {
     mensagem: "",
     textoBotao: "Concluir",
     onConfirm: null,
+    textoBotaoCancelar: null,
+    onCancel: null,
   });
 
   const mostrarFeedback = useCallback(({
@@ -25,6 +26,8 @@ export function FeedbackProvider({ children }) {
     mensagem = "",
     textoBotao = "Concluir",
     onConfirm = null,
+    textoBotaoCancelar = null,
+    onCancel = null,
   }) => {
     setFeedback({
       visible: true,
@@ -33,6 +36,8 @@ export function FeedbackProvider({ children }) {
       mensagem,
       textoBotao,
       onConfirm,
+      textoBotaoCancelar,
+      onCancel,
     });
   }, []);
 
@@ -53,6 +58,16 @@ export function FeedbackProvider({ children }) {
     }
   }, [feedback.onConfirm, fecharFeedback]);
 
+  const cancelarFeedback = useCallback(() => {
+    const acao = feedback.onCancel;
+
+    fecharFeedback();
+
+    if (acao) {
+      acao();
+    }
+  }, [feedback.onCancel, fecharFeedback]);
+
   return (
     <FeedbackContext.Provider
       value={{ mostrarFeedback, fecharFeedback }}
@@ -66,6 +81,8 @@ export function FeedbackProvider({ children }) {
         mensagem={feedback.mensagem}
         textoBotao={feedback.textoBotao}
         onConfirm={confirmarFeedback}
+        textoBotaoCancelar={feedback.textoBotaoCancelar}
+        onCancel={cancelarFeedback}
       />
     </FeedbackContext.Provider>
   );

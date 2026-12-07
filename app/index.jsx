@@ -10,14 +10,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import api from "../services/api";
 import { salvarToken, salvarDadosSessao } from "../services/authStorage";
-import FeedbackModal from "../components/FeedbackModal";
+import { useFeedback } from "../contexts/FeedbackContext";
 
 // Tenta importar router do expo-router se disponivel
 let router;
@@ -25,38 +24,25 @@ try {
   router = require("expo-router").router;
 } catch {
   router = {
-    push: (route) => console.log("Navegar para:", route),
-    replace: (route) => console.log("Substituir rota por:", route),
+    push: () => {},
+    replace: () => {},
   };
 }
 
 export default function LoginHemocentroScreen() {
+  const { mostrarFeedback } = useFeedback();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Estados para o FeedbackModal
-  const [modalFeedback, setModalFeedback] = useState({
-    visible: false,
-    tipo: "erro",
-    titulo: "",
-    mensagem: "",
-    textoBotao: "OK",
-    onConfirm: null,
-  });
-
   const exibirFeedback = (tipo, titulo, mensagem, onConfirm = null, textoBotao = "OK") => {
-    setModalFeedback({
-      visible: true,
+    mostrarFeedback({
       tipo,
       titulo,
       mensagem,
       textoBotao,
-      onConfirm: () => {
-        setModalFeedback((prev) => ({ ...prev, visible: false }));
-        if (onConfirm) onConfirm();
-      },
+      onConfirm,
     });
   };
 
@@ -126,18 +112,21 @@ export default function LoginHemocentroScreen() {
   };
 
   const handleGoogleLogin = () => {
-    Alert.alert(
-      "Google Workspace",
-      "Conectando com o login institucional do Hemocentro via Google...",
-      [{ text: "OK" }]
-    );
+    mostrarFeedback({
+      tipo: "alerta",
+      titulo: "Google Workspace",
+      mensagem: "Conectando com o login institucional do Hemocentro via Google...",
+      textoBotao: "OK",
+    });
   };
 
   const handleEsqueceuSenha = () => {
-    Alert.alert(
-      "Recuperar Senha",
-      "Um link para redefinição de senha foi enviado para o e-mail cadastrado."
-    );
+    mostrarFeedback({
+      tipo: "sucesso",
+      titulo: "Recuperar Senha",
+      mensagem: "Um link para redefinição de senha foi enviado para o e-mail cadastrado.",
+      textoBotao: "Entendi",
+    });
   };
 
   return (
@@ -281,15 +270,6 @@ export default function LoginHemocentroScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      <FeedbackModal
-        visible={modalFeedback.visible}
-        tipo={modalFeedback.tipo}
-        titulo={modalFeedback.titulo}
-        mensagem={modalFeedback.mensagem}
-        textoBotao={modalFeedback.textoBotao}
-        onConfirm={modalFeedback.onConfirm}
-      />
     </SafeAreaView>
   );
 }

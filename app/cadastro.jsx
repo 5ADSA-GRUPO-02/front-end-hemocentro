@@ -9,11 +9,11 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useFeedback } from "../contexts/FeedbackContext";
 
 // Tenta importar router com fallback seguro
 let router;
@@ -21,12 +21,13 @@ try {
   router = require("expo-router").router;
 } catch {
   router = {
-    push: (route) => console.log("Navegar para:", route),
-    back: () => console.log("Voltar tela"),
+    push: () => {},
+    back: () => {},
   };
 }
 
 export default function CadastroHemocentroScreen() {
+  const { mostrarFeedback } = useFeedback();
   const [nome, setNome] = useState("");
   const [cnpj, setCnpj] = useState("");
   const [email, setEmail] = useState("");
@@ -64,27 +65,57 @@ export default function CadastroHemocentroScreen() {
 
   const handleContinuar = async () => {
     if (!nome.trim()) {
-      Alert.alert("Campo obrigatório", "Por favor, informe o nome do hemocentro.");
+      mostrarFeedback({
+        tipo: "alerta",
+        titulo: "Campo obrigatório",
+        mensagem: "Por favor, informe o nome do hemocentro.",
+        textoBotao: "Entendi",
+      });
       return;
     }
     if (!cnpj.trim()) {
-      Alert.alert("Campo obrigatório", "Por favor, informe o CNPJ da instituição.");
+      mostrarFeedback({
+        tipo: "alerta",
+        titulo: "Campo obrigatório",
+        mensagem: "Por favor, informe o CNPJ da instituição.",
+        textoBotao: "Entendi",
+      });
       return;
     }
     if (!email.trim()) {
-      Alert.alert("Campo obrigatório", "Por favor, informe o e-mail institucional.");
+      mostrarFeedback({
+        tipo: "alerta",
+        titulo: "Campo obrigatório",
+        mensagem: "Por favor, informe o e-mail institucional.",
+        textoBotao: "Entendi",
+      });
       return;
     }
     if (!telefone.trim()) {
-      Alert.alert("Campo obrigatório", "Por favor, informe o telefone de contato.");
+      mostrarFeedback({
+        tipo: "alerta",
+        titulo: "Campo obrigatório",
+        mensagem: "Por favor, informe o telefone de contato.",
+        textoBotao: "Entendi",
+      });
       return;
     }
     if (!responsavel.trim()) {
-      Alert.alert("Campo obrigatório", "Por favor, informe o nome do responsável.");
+      mostrarFeedback({
+        tipo: "alerta",
+        titulo: "Campo obrigatório",
+        mensagem: "Por favor, informe o nome do responsável.",
+        textoBotao: "Entendi",
+      });
       return;
     }
     if (!registroInstitucional.trim()) {
-      Alert.alert("Campo obrigatório", "Por favor, informe o registro institucional (Ex: MS-123456).");
+      mostrarFeedback({
+        tipo: "alerta",
+        titulo: "Campo obrigatório",
+        mensagem: "Por favor, informe o registro institucional (Ex: MS-123456).",
+        textoBotao: "Entendi",
+      });
       return;
     }
 
@@ -93,24 +124,26 @@ export default function CadastroHemocentroScreen() {
       // Simulação de transição / salvamento dos dados da primeira etapa
       setTimeout(() => {
         setLoading(false);
-        Alert.alert(
-          "Sucesso",
-          "Dados do hemocentro validados com sucesso!",
-          [
-            {
-              text: "OK",
-              onPress: () => {
-                if (router && router.push) {
-                  router.push("/");
-                }
-              },
-            },
-          ]
-        );
+        mostrarFeedback({
+          tipo: "sucesso",
+          titulo: "Sucesso",
+          mensagem: "Dados do hemocentro validados com sucesso!",
+          textoBotao: "OK",
+          onConfirm: () => {
+            if (router && router.push) {
+              router.push("/");
+            }
+          },
+        });
       }, 600);
     } catch {
       setLoading(false);
-      Alert.alert("Erro", "Ocorreu um erro ao processar o cadastro.");
+      mostrarFeedback({
+        tipo: "erro",
+        titulo: "Erro",
+        mensagem: "Ocorreu um erro ao processar o cadastro.",
+        textoBotao: "Entendi",
+      });
     }
   };
 
